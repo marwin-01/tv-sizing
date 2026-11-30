@@ -10,12 +10,28 @@ const DIAG = Math.hypot(16, 9);    // Diagonale eines 16:9-Rechtecks
 const PRESETS = [43, 50, 55, 65];
 const PRESET_COLORS = { 43: '#ff7a7a', 50: '#ffd166', 55: '#4fd1a5', 65: '#7fb2ff' };
 const STORE = 'tvsizing.v1';
-const SAMPLE_VIDEO = './media/big-buck-bunny-1080p.mp4';
-const SAMPLE_NAME = 'Big Buck Bunny (1080p, Beispiel)';
-const DEFAULTS = { inch: 55, depth: 4.5, gap: 2.5, bezel: 0.8, content: 'video', compare: false, seat: 2.5, height: 1.1 };
+// Beispielvideos: frei lizenziert, Wikimedia erlaubt das Einbinden (CORS)
+const VIDEOS = {
+  tv: {
+    label: 'TV-Beitrag', name: 'TV-Beitrag „Hiplet“ (Voice of America, gemeinfrei)', cors: true, fallback: 'anim',
+    src: 'https://upload.wikimedia.org/wikipedia/commons/f/f5/Hiplet-_When_Ballet_Meets_Hip-Hop.webm',
+  },
+  doku: {
+    label: 'Doku', name: 'Doku „Erde aus dem All“ (NASA, gemeinfrei)', cors: true, fallback: 'anim',
+    src: 'https://upload.wikimedia.org/wikipedia/commons/transcoded/a/a7/Earth_Day_2017_-_4K_Earth_Views_From_Space.webm/Earth_Day_2017_-_4K_Earth_Views_From_Space.webm.1080p.vp9.webm',
+  },
+  anim: {
+    label: 'Animation', name: 'Animation „Big Buck Bunny“ (Blender Foundation, CC BY 3.0)', cors: false,
+    src: './media/big-buck-bunny-1080p.mp4',
+  },
+};
+const CONTENTS = ['tv', 'doku', 'anim', 'test', 'custom'];
+const DEFAULTS = { inch: 55, depth: 4.5, gap: 2.5, bezel: 0.8, content: 'tv', compare: false, seat: 2.5, height: 1.1 };
 
 const state = loadState();
 let videoReady = false;
+let loadedKey = null; // welches Video gerade im <video> steckt
+if (!CONTENTS.includes(state.content)) state.content = 'tv'; // ältere Einstellungen
 
 function loadState() {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(STORE) || '{}') }; }
@@ -205,10 +221,11 @@ function drawTest() {
 }
 
 function currentTexture() {
-  if (state.content === 'video' && videoReady) return videoTex;
   if (state.content === 'test') return testTex;
-  return demoTex;
+  if (videoReady && loadedKey === state.content) return videoTex;
+  return demoTex; // Platzhalter, solange das Video lädt
 }
+const showingVideo = () => currentTexture() === videoTex;
 
 // ============================================================
 //  Fernseher-Modell
@@ -297,7 +314,7 @@ let fitKey = '';
 function fitContent() {
   const d = dims();
   let cw = d.w, ch = d.h;
-  if (state.content === 'video' && videoReady && video.videoWidth) {
+  if (showingVideo() && video.videoWidth) {
     const a = video.videoWidth / video.videoHeight;
     if (a > 16 / 9) ch = d.w / a; else cw = d.h * a;
   }
@@ -309,7 +326,8 @@ function applyContent() {
   contentMat.map = currentTexture();
   contentMat.needsUpdate = true;
   fitContent();
-  if (state.content === 'video' && videoReady) video.play().catch(() => {});
+  if (showingVideo()) video.play().catch(() => {});
+  else video.pause();
 }
 
 // ============================================================
@@ -368,43 +386,49 @@ for (const key of ['depth', 'gap', 'bezel', 'seat', 'height']) {
   $(key).addEventListener('input', (e) => setState({ [key]: parseFloat(e.target.value) }));
 }
 document.querySelectorAll('[data-content]').forEach((b) =>
-  b.addEventListener('click', () => {
-    if (b.dataset.content === 'video' && !videoReady) { loadSample(); return; }
-    setState({ content: b.dataset.content });
-  }));
+  b.addEventListener('click', () => selectContent(b.dataset.content)));
 $('compareBtn').addEventListener('click', () => setState({ compare: !state.compare }));
 
 $('videoFile').addEventListener('change', (e) => {
   const f = e.target.files && e.target.files[0];
   if (!f) return;
-  video.removeAttribute('crossorigin');
-  loadVideo(URL.createObjectURL(f), f.name);
+  loadVideo('custom', URL.createObjectURL(f), f.name, false);
 });
 $('loadUrl').addEventListener('click', () => {
   const url = $('videoUrl').value.trim();
   if (!url) return;
-  video.setAttribute('crossorigin', 'anonymous');
-  loadVideo(url, url.split('/').pop());
+  loadVideo('custom', url, url.split('/').pop(), true);
 });
 
-function loadSample() {
-  video.removeAttribute('crossorigin');
-  loadVideo(SAMPLE_VIDEO, SAMPLE_NAME);
+function selectContent(key) {
+  if (key === 'custom' && loadedKey !== 'custom') { $('videoFile').click(); return; }
+  setState({ content: key });
+  if (VIDEOS[key] && loadedKey !== key) loadVideo(key, VIDEOS[key].src, VIDEOS[key].name, VIDEOS[key].cors);
 }
-$('sampleBtn').addEventListener('click', loadSample);
 
-function loadVideo(src, name) {
+function loadVideo(key, src, name, cors) {
   videoReady = false;
+  loadedKey = null;
+  if (key === 'custom') state.content = 'custom';
+  applyContent();
   $('fileName').textContent = `Lade ${name} …`;
+  if (cors) video.setAttribute('crossorigin', 'anonymous'); else video.removeAttribute('crossorigin');
   video.src = src;
   video.load();
   video.onloadeddata = () => {
     videoReady = true;
-    $('fileName').textContent = `${name} (${video.videoWidth}×${video.videoHeight})`;
-    setState({ content: 'video' });
+    loadedKey = key;
+    $('fileName').textContent = `${name} · ${video.videoWidth}×${video.videoHeight}`;
+    setState({ content: state.content });
   };
   video.onerror = () => {
-    $('fileName').textContent = 'Video konnte nicht geladen werden (Format oder CORS).';
+    const fb = VIDEOS[key] && VIDEOS[key].fallback;
+    if (fb && state.content === key) {
+      $('fileName').textContent = `${VIDEOS[key].label} nicht erreichbar – zeige ${VIDEOS[fb].label}.`;
+      selectContent(fb);
+    } else {
+      $('fileName').textContent = 'Video konnte nicht geladen werden (Format oder CORS).';
+    }
   };
 }
 
@@ -435,7 +459,7 @@ function setState(patch) {
   const prevContent = state.content;
   Object.assign(state, patch);
   buildTV();
-  if (state.content !== prevContent || patch.content) applyContent();
+  if (state.content !== prevContent || 'content' in patch) applyContent();
   if (state.inch !== lastInch || 'bezel' in patch) { drawTest(); lastInch = state.inch; }
   saveState();
   updateDOM();
@@ -538,16 +562,15 @@ function drawPanel() {
   row('Höhe', [
     { id: 'move:-0.05', label: '−5 cm', disabled: !xr.placed }, { id: 'move:-0.01', label: '−1 cm', disabled: !xr.placed },
     { id: 'move:0.01', label: '+1 cm', disabled: !xr.placed }, { id: 'move:0.05', label: '+5 cm', disabled: !xr.placed }]);
-  row('Bild', [
-    { id: 'content:demo', label: 'Demo', active: state.content === 'demo' },
-    { id: 'content:test', label: 'Testbild', active: state.content === 'test' },
-    { id: 'content:video', label: 'Video', active: state.content === 'video' }]);
+  row(null, [
+    ...['tv', 'doku', 'anim'].map((k) => ({ id: `content:${k}`, label: VIDEOS[k].label, active: state.content === k })),
+    { id: 'content:test', label: 'Testbild', active: state.content === 'test' }]);
   row(null, [
     { id: 'place', label: xr.placing ? 'Platzieren …' : 'Platzieren', active: xr.placing },
     { id: 'front', label: 'Vor mich' },
     { id: 'compare', label: 'Vergleich', active: state.compare }]);
   row(null, [
-    { id: 'sound', label: video.muted ? 'Ton aus' : 'Ton an', active: !video.muted, disabled: !(state.content === 'video' && videoReady) },
+    { id: 'sound', label: video.muted ? 'Ton aus' : 'Ton an', active: !video.muted, disabled: !showingVideo() },
     { id: 'pin', label: xr.panelMode === 'hand' ? 'Menü fixieren' : 'Menü an Hand' },
     { id: 'exit', label: 'Beenden' }]);
 
@@ -586,8 +609,7 @@ function onPanelClick(id) {
     case 'gap': setState({ gap: clamp(+(state.gap + n).toFixed(1), 0, 15) }); break;
     case 'move': if (xr.placed) tv.position.y = clamp(tv.position.y + n, 0.1, 3); break;
     case 'content':
-      if (arg === 'video' && !videoReady) loadSample();
-      else setState({ content: arg });
+      selectContent(arg);
       break;
     case 'place': xr.placing = !xr.placing; break;
     case 'front': placeInFront(); break;
@@ -791,33 +813,63 @@ function xrFrame(time, frame) {
   const hoverKey = [...hovered].join(',');
   if (hoverKey !== xr.hoverKey) { xr.hoverKey = hoverKey; panelDirty = true; }
 
-  // Hit-Test: Wand suchen
+  // Wand suchen. Der Hit-Test liefert nur die Wand-Ebene (Punkt + Normale); die Position
+  // rechnen wir jedes Frame selbst aus dem Controller-Strahl. Das ist verzögerungsfrei
+  // und zittert nicht, weil die Ebene nur bei echtem Wandwechsel ersetzt wird.
   const wasWall = xr.wallHit;
   xr.wallHit = false;
   reticle.visible = false;
-  if (xr.hitSource && xr.placing && xr.hitCtrl && !xr.hitCtrl.userData.onPanel) {
-    const results = frame.getHitTestResults(xr.hitSource);
+  if (xr.placing && xr.hitCtrl && !xr.hitCtrl.userData.onPanel) {
+    const c = xr.hitCtrl;
+    tmpM.identity().extractRotation(c.matrixWorld);
+    const origin = new THREE.Vector3().setFromMatrixPosition(c.matrixWorld);
+    const dir = new THREE.Vector3(0, 0, -1).applyMatrix4(tmpM);
+
+    const results = xr.hitSource ? frame.getHitTestResults(xr.hitSource) : [];
     const pose = results.length ? results[0].getPose(refSpace) : null;
+    let badHit = null;
     if (pose) {
       xr.noHitSince = 0;
       tmpM.fromArray(pose.transform.matrix);
       hitPos.setFromMatrixPosition(tmpM);
       const e = tmpM.elements;
       hitNormal.set(e[4], e[5], e[6]).normalize(); // Y-Achse der Trefferpose = Flächennormale
-      const ctrlPos = tmpV.setFromMatrixPosition(xr.hitCtrl.matrixWorld);
-      if (hitNormal.dot(ctrlPos.clone().sub(hitPos)) < 0) hitNormal.negate();
-      const isWall = Math.abs(hitNormal.y) < 0.35;
-      reticle.visible = true;
-      reticle.position.copy(hitPos).addScaledVector(hitNormal, 0.003);
-      reticle.quaternion.setFromUnitVectors(Z, hitNormal);
-      reticle.material.color.set(isWall ? 0x4fd1a5 : 0xff6b6b);
-      xr.hitCtrl.userData.rayLen = ctrlPos.distanceTo(hitPos);
-      if (isWall) {
-        xr.wallHit = true;
-        hitNormal.y = 0; hitNormal.normalize();
-        placeAt(hitPos, hitNormal); // TV folgt live dem Zielpunkt
+      if (hitNormal.dot(tmpV.copy(origin).sub(hitPos)) < 0) hitNormal.negate();
+      if (Math.abs(hitNormal.y) < 0.35) {
+        const n = hitNormal.clone().setY(0).normalize();
+        const P = xr.plane;
+        const offset = P ? Math.abs(tmpV.copy(hitPos).sub(P.p).dot(P.n)) : Infinity;
+        if (!P || n.angleTo(P.n) > 0.14 || offset > 0.06) xr.plane = { p: hitPos.clone(), n };
+        xr.planeSeen = now;
+      } else {
+        badHit = { pos: hitPos.clone(), n: hitNormal.clone() };
+        xr.plane = null; // zielt auf Boden/Decke/Möbel
       }
     } else if (!xr.noHitSince) xr.noHitSince = now;
+
+    const P = xr.plane;
+    if (P && now - xr.planeSeen < 600) {
+      const denom = dir.dot(P.n);
+      if (denom < -0.05) {
+        const t = tmpV.copy(P.p).sub(origin).dot(P.n) / denom;
+        if (t > 0.1 && t < 10) {
+          const pos = origin.clone().addScaledVector(dir, t);
+          xr.wallHit = true;
+          reticle.visible = true;
+          reticle.position.copy(pos).addScaledVector(P.n, 0.003);
+          reticle.quaternion.setFromUnitVectors(Z, P.n);
+          reticle.material.color.set(0x4fd1a5);
+          c.userData.rayLen = t;
+          placeAt(pos, P.n); // TV folgt live dem Zielpunkt
+        }
+      }
+    } else if (badHit) {
+      reticle.visible = true;
+      reticle.position.copy(badHit.pos).addScaledVector(badHit.n, 0.003);
+      reticle.quaternion.setFromUnitVectors(Z, badHit.n);
+      reticle.material.color.set(0xff6b6b);
+      c.userData.rayLen = origin.distanceTo(badHit.pos);
+    }
   }
   if (wasWall !== xr.wallHit) panelDirty = true;
 
@@ -836,7 +888,11 @@ function xrFrame(time, frame) {
     xr.dist = Math.hypot(p.x - center.x, p.y - center.y, p.z - center.z);
   }
 
-  if (panelDirty || now - lastPanelDraw > 400) drawPanel();
+  if (!panelDirty && now - lastPanelDraw > 500) {
+    const key = `${xr.placed}|${tv.position.y.toFixed(2)}|${Math.round(xr.dist * 20)}|${xr.noHitSince && now - xr.noHitSince > 3000}|${video.muted}|${showingVideo()}`;
+    if (key !== xr.panelKey) { xr.panelKey = key; panelDirty = true; }
+  }
+  if (panelDirty) drawPanel();
 }
 
 async function startAR() {
@@ -845,8 +901,8 @@ async function startAR() {
       requiredFeatures: ['hit-test', 'local-floor'],
       optionalFeatures: ['hand-tracking', 'plane-detection'],
     });
-    if (state.content === 'video' && videoReady) video.play().catch(() => {});
-    Object.assign(xr, { placing: true, placed: false, wallHit: false, noHitSince: 0, panelMode: 'hand', dist: 0, startedAt: performance.now(), lastT: 0 });
+    if (showingVideo()) video.play().catch(() => {});
+    Object.assign(xr, { placing: true, placed: false, wallHit: false, noHitSince: 0, panelMode: 'hand', dist: 0, startedAt: performance.now(), lastT: 0, plane: null, planeSeen: 0 });
     room.visible = false;
     scene.background = null;
     tv.visible = false;
@@ -878,7 +934,7 @@ function onSessionEnd() {
 // ============================================================
 function loop(time, frame) {
   if (currentTexture() === demoTex && time - lastDemoDraw > 33) { drawDemo(time); lastDemoDraw = time; }
-  if (state.content === 'video' && videoReady && !fitKey.endsWith(`${video.videoWidth}x${video.videoHeight}`)) fitContent();
+  if (showingVideo() && !fitKey.endsWith(`${video.videoWidth}x${video.videoHeight}`)) fitContent();
   if (frame) xrFrame(time, frame);
   else placePreview();
   renderer.render(scene, camera);
@@ -998,7 +1054,7 @@ if (new URLSearchParams(location.search).has('panel')) {
 buildTV();
 drawTest();
 applyContent();
-if (state.content === 'video') loadSample();
+selectContent(state.content === 'custom' ? 'tv' : state.content);
 updateDOM();
 resizePreview();
 checkXR();

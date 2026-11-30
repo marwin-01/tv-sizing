@@ -10,7 +10,7 @@ Läuft als WebXR-Seite direkt im Quest-Browser, ohne App-Store und ohne Installa
 - Automatische Wanderkennung über den Raumscan der Quest, TV wird bündig und gerade an die Wand gesetzt
 - Feinjustierung per Controller-Stick und Höhen-Knöpfen
 - Einstellbare Gerätedicke und Wandhalterung → zeigt, wie weit der TV absteht
-- Bildinhalt: echtes 1080p-Beispielvideo, Demo-Animation, Testbild mit Untertitel-Grössen oder eigenes Video (MP4)
+- Bildinhalt: echter TV-Beitrag, Natur-Doku oder Animationsfilm (alle 1080p), Testbild mit Untertitel-Grössen oder eigenes Video (MP4)
 - iPhone/iPad: Export als 3D-Modell für AR Quick Look, an der Wand platzierbar in echter Grösse
 - Vergleichsrahmen: andere Grössen als farbige Umrisse gleichzeitig einblenden
 - Live-Anzeige: Masse, Höhe über Boden, Abstand zu dir, Sichtwinkel und empfohlene Grösse
@@ -45,9 +45,11 @@ Repo → **Settings → Pages** → Source: *Deploy from a branch* → Branch `m
 
 Reines HTML/JS ohne Build-Schritt. [three.js](https://threejs.org) (MIT) liegt in `vendor/`, damit nichts von einem CDN abhängt.
 
-## Beispielvideo
+## Beispielvideos
 
-`media/big-buck-bunny-1080p.mp4` – 30-Sekunden-Ausschnitt aus *Big Buck Bunny*, © Blender Foundation, [peach.blender.org](https://peach.blender.org), lizenziert unter [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+- **TV-Beitrag:** „Hiplet: When Ballet Meets Hip-Hop“, Voice of America, gemeinfrei – gestreamt von [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Hiplet-_When_Ballet_Meets_Hip-Hop.webm)
+- **Doku:** „Earth Day 2017 – 4K Earth Views From Space“, NASA, gemeinfrei – gestreamt von [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Earth_Day_2017_-_4K_Earth_Views_From_Space.webm) (1080p-Fassung)
+- **Animation:** `media/big-buck-bunny-1080p.mp4` – liegt im Repo und dient als Ersatz, falls Wikimedia nicht erreichbar ist. 30-Sekunden-Ausschnitt aus *Big Buck Bunny*, © Blender Foundation, [peach.blender.org](https://peach.blender.org), lizenziert unter [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
 
 ## Grenzen
 
