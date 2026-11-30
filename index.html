@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TV Sizing</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect x=%223%22 y=%226%22 width=%2226%22 height=%2216%22 rx=%222%22 fill=%22%234fd1a5%22/%3E%3Crect x=%2212%22 y=%2224%22 width=%228%22 height=%222%22 fill=%22%234fd1a5%22/%3E%3C/svg%3E">
+<meta name="description" content="Virtuellen Fernseher in echter Grösse mit der Meta Quest 3 an die Wand hängen.">
+<style>
+  :root {
+    --bg: #0e0f12;
+    --card: #17191e;
+    --line: #2a2d35;
+    --text: #e9eaee;
+    --muted: #9095a1;
+    --accent: #4fd1a5;
+    --accent-ink: #062a1f;
+    --warn: #f2b84b;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 28px; margin: 0 0 4px; letter-spacing: -0.02em; }
+  h2 { font-size: 15px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0 0 12px; font-weight: 600; }
+  p.lead { color: var(--muted); margin: 0 0 20px; }
+  .grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+  @media (min-width: 820px) { .grid { grid-template-columns: 340px 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+  .start { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 16px; }
+  button, .btn { font: inherit; border: 1px solid var(--line); background: #22252c; color: var(--text);
+    border-radius: 10px; padding: 8px 12px; cursor: pointer; }
+  button:hover { border-color: #3a3e48; }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; padding: 12px 20px; font-size: 16px; }
+  button.primary:disabled { background: #2a2d35; color: var(--muted); border-color: var(--line); cursor: not-allowed; }
+  button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+  #xrStatus { color: var(--muted); font-size: 14px; }
+  #xrStatus.warn { color: var(--warn); }
+  .row { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+  .row label { min-width: 110px; color: var(--muted); font-size: 14px; }
+  .presets { display: flex; gap: 6px; flex-wrap: wrap; }
+  .presets button { min-width: 52px; }
+  input[type=number], input[type=url] { font: inherit; background: #0f1115; color: var(--text); border: 1px solid var(--line);
+    border-radius: 8px; padding: 6px 8px; width: 90px; }
+  input[type=url] { width: 100%; }
+  input[type=range] { flex: 1; accent-color: var(--accent); }
+  .unit { color: var(--muted); font-size: 13px; }
+  .readout { font-variant-numeric: tabular-nums; background: #0f1115; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-top: 4px; }
+  .readout b { font-size: 20px; }
+  .readout div { color: var(--muted); font-size: 14px; }
+  .sep { border: 0; border-top: 1px solid var(--line); margin: 14px 0; }
+  .preview-wrap { position: relative; border-radius: 12px; overflow: hidden; background: #000; aspect-ratio: 16 / 10; }
+  #preview { width: 100%; height: 100%; display: block; touch-action: none; }
+  .hint { position: absolute; left: 10px; bottom: 8px; font-size: 12px; color: #c9ccd4; background: rgba(0,0,0,.5); padding: 2px 8px; border-radius: 6px; }
+  .controls-help { margin-top: 16px; }
+  .controls-help table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  .controls-help td { padding: 6px 4px; border-top: 1px solid var(--line); vertical-align: top; }
+  .controls-help td:first-child { color: var(--muted); white-space: nowrap; padding-right: 16px; }
+  .small { font-size: 13px; color: var(--muted); }
+  #fileName { font-size: 13px; color: var(--muted); }
+</style>
+<script type="importmap">
+  { "imports": { "three": "./vendor/three.module.js" } }
+</script>
+</head>
+<body>
+<main>
+  <h1>TV Sizing</h1>
+  <p class="lead">Hänge einen virtuellen Fernseher in echter Grösse an deine Wand. Öffne diese Seite im Browser der Meta Quest 3 und starte AR.</p>
+
+  <div class="start">
+    <button id="startAR" class="primary" disabled>AR starten</button>
+    <span id="xrStatus">Prüfe WebXR …</span>
+  </div>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Fernseher</h2>
+      <div class="row">
+        <label>Grösse</label>
+        <div class="presets" id="presets"></div>
+      </div>
+      <div class="row">
+        <label for="inch">Eigene Zoll</label>
+        <button data-step="inch" data-d="-1">−</button>
+        <input id="inch" type="number" min="20" max="120" step="0.5">
+        <button data-step="inch" data-d="1">+</button>
+      </div>
+      <div class="row">
+        <label for="depth">Gerätedicke</label>
+        <input id="depth" type="range" min="1" max="15" step="0.5">
+        <span class="unit" id="depthVal"></span>
+      </div>
+      <div class="row">
+        <label for="gap">Wandhalterung</label>
+        <input id="gap" type="range" min="0" max="15" step="0.5">
+        <span class="unit" id="gapVal"></span>
+      </div>
+      <div class="row">
+        <label for="bezel">Rahmen</label>
+        <input id="bezel" type="range" min="0" max="3" step="0.1">
+        <span class="unit" id="bezelVal"></span>
+      </div>
+      <div class="readout" id="readout"></div>
+
+      <hr class="sep">
+      <h2>Bildinhalt</h2>
+      <div class="row presets" id="contentBtns">
+        <button data-content="demo">Demo</button>
+        <button data-content="test">Testbild</button>
+        <button data-content="video">Video</button>
+      </div>
+      <div class="row">
+        <label for="videoFile" class="btn">Videodatei wählen</label>
+        <input id="videoFile" type="file" accept="video/*" hidden>
+        <span id="fileName">keine Datei</span>
+      </div>
+      <div class="row">
+        <input id="videoUrl" type="url" placeholder="oder Video-URL (MP4, muss CORS erlauben)">
+        <button id="loadUrl">Laden</button>
+      </div>
+      <p class="small">YouTube oder Netflix lassen sich nicht auf den virtuellen TV legen, weil diese Dienste das blockieren. Eigene MP4-Dateien funktionieren.</p>
+
+      <hr class="sep">
+      <div class="row">
+        <label>Vergleich</label>
+        <button id="compareBtn">Andere Grössen als Rahmen zeigen</button>
+      </div>
+    </section>
+
+    <section>
+      <div class="card">
+        <h2>Vorschau am Bildschirm</h2>
+        <div class="preview-wrap">
+          <canvas id="preview"></canvas>
+          <span class="hint">Ziehen zum Umsehen</span>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <label for="seat">Sitzabstand</label>
+          <input id="seat" type="range" min="1" max="5" step="0.1">
+          <span class="unit" id="seatVal"></span>
+        </div>
+        <div class="row">
+          <label for="height">Höhe Bildmitte</label>
+          <input id="height" type="range" min="0.6" max="1.8" step="0.01">
+          <span class="unit" id="heightVal"></span>
+        </div>
+        <p class="small" id="angleInfo"></p>
+      </div>
+
+      <div class="card controls-help">
+        <h2>Bedienung in der Quest</h2>
+        <table>
+          <tr><td>Menü</td><td>Schwebt über dem linken Controller. Bedienen mit dem Strahl des rechten Controllers und dem Trigger.</td></tr>
+          <tr><td>Platzieren</td><td>Mit dem rechten Controller auf die Wand zielen. Der Ring wird grün, wenn eine Wand erkannt ist. Trigger drücken.</td></tr>
+          <tr><td>Verschieben</td><td>Rechter Stick: links/rechts und hoch/runter entlang der Wand.</td></tr>
+          <tr><td>Grösse</td><td>Linker Stick hoch/runter: ±1 Zoll. Oder die Knöpfe im Menü.</td></tr>
+          <tr><td>A-Taste</td><td>Neu platzieren ein/aus</td></tr>
+          <tr><td>X-Taste</td><td>Menü ein/aus</td></tr>
+          <tr><td>Keine Wand?</td><td>Raumeinrichtung der Quest durchführen (Einstellungen → Physischer Raum → Raumeinrichtung) oder im Menü „Vor mich“ wählen.</td></tr>
+        </table>
+      </div>
+    </section>
+  </div>
+</main>
+
+<video id="video" loop muted playsinline crossorigin="anonymous" style="display:none"></video>
+<script type="module" src="./app.js"></script>
+</body>
+</html>
