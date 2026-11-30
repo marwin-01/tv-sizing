@@ -70,6 +70,7 @@
 
   <div class="start">
     <button id="startAR" class="primary" disabled>AR starten</button>
+    <button id="iosAR" class="primary" hidden>Auf dem iPhone in AR ansehen</button>
     <span id="xrStatus">Prüfe WebXR …</span>
   </div>
 
@@ -111,7 +112,8 @@
         <button data-content="video">Video</button>
       </div>
       <div class="row">
-        <label for="videoFile" class="btn">Videodatei wählen</label>
+        <button id="sampleBtn">Beispielvideo</button>
+        <label for="videoFile" class="btn">Eigene Datei</label>
         <input id="videoFile" type="file" accept="video/*" hidden>
         <span id="fileName">keine Datei</span>
       </div>
@@ -119,6 +121,7 @@
         <input id="videoUrl" type="url" placeholder="oder Video-URL (MP4, muss CORS erlauben)">
         <button id="loadUrl">Laden</button>
       </div>
+      <p class="small">Beispielvideo: <a href="https://peach.blender.org" style="color:inherit">Big Buck Bunny</a> © Blender Foundation, <a href="https://creativecommons.org/licenses/by/3.0/" style="color:inherit">CC BY 3.0</a>.</p>
       <p class="small">YouTube oder Netflix lassen sich nicht auf den virtuellen TV legen, weil diese Dienste das blockieren. Eigene MP4-Dateien funktionieren.</p>
 
       <hr class="sep">
@@ -157,6 +160,7 @@
           <tr><td>Grösse</td><td>Linker Stick hoch/runter: ±1 Zoll. Oder die Knöpfe im Menü.</td></tr>
           <tr><td>A-Taste</td><td>Neu platzieren ein/aus</td></tr>
           <tr><td>X-Taste</td><td>Menü ein/aus</td></tr>
+          <tr><td>iPhone</td><td>„Auf dem iPhone in AR ansehen“ öffnet AR Quick Look mit einem Standbild. Auf die Wand zielen, antippen, fertig. Die Grösse ist fixiert, Video läuft dort nicht.</td></tr>
           <tr><td>Keine Wand?</td><td>Raumeinrichtung der Quest durchführen (Einstellungen → Physischer Raum → Raumeinrichtung) oder im Menü „Vor mich“ wählen.</td></tr>
         </table>
       </div>

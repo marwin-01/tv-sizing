@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { USDZExporter } from './vendor/exporters/USDZExporter.js';
 
 // ============================================================
 //  TV Sizing – virtueller Fernseher in echter Grösse (WebXR)
@@ -9,7 +10,9 @@ const DIAG = Math.hypot(16, 9);    // Diagonale eines 16:9-Rechtecks
 const PRESETS = [43, 50, 55, 65];
 const PRESET_COLORS = { 43: '#ff7a7a', 50: '#ffd166', 55: '#4fd1a5', 65: '#7fb2ff' };
 const STORE = 'tvsizing.v1';
-const DEFAULTS = { inch: 55, depth: 4.5, gap: 2.5, bezel: 0.8, content: 'demo', compare: false, seat: 2.5, height: 1.1 };
+const SAMPLE_VIDEO = './media/big-buck-bunny-1080p.mp4';
+const SAMPLE_NAME = 'Big Buck Bunny (1080p, Beispiel)';
+const DEFAULTS = { inch: 55, depth: 4.5, gap: 2.5, bezel: 0.8, content: 'video', compare: false, seat: 2.5, height: 1.1 };
 
 const state = loadState();
 let videoReady = false;
@@ -20,9 +23,7 @@ function loadState() {
 }
 function saveState() {
   try {
-    const s = { ...state };
-    if (s.content === 'video') s.content = 'demo'; // Videos überleben kein Neuladen
-    localStorage.setItem(STORE, JSON.stringify(s));
+    localStorage.setItem(STORE, JSON.stringify(state));
   } catch { /* privater Modus o.ä. */ }
 }
 
@@ -368,7 +369,7 @@ for (const key of ['depth', 'gap', 'bezel', 'seat', 'height']) {
 }
 document.querySelectorAll('[data-content]').forEach((b) =>
   b.addEventListener('click', () => {
-    if (b.dataset.content === 'video' && !videoReady) { $('videoFile').click(); return; }
+    if (b.dataset.content === 'video' && !videoReady) { loadSample(); return; }
     setState({ content: b.dataset.content });
   }));
 $('compareBtn').addEventListener('click', () => setState({ compare: !state.compare }));
@@ -385,6 +386,12 @@ $('loadUrl').addEventListener('click', () => {
   video.setAttribute('crossorigin', 'anonymous');
   loadVideo(url, url.split('/').pop());
 });
+
+function loadSample() {
+  video.removeAttribute('crossorigin');
+  loadVideo(SAMPLE_VIDEO, SAMPLE_NAME);
+}
+$('sampleBtn').addEventListener('click', loadSample);
 
 function loadVideo(src, name) {
   videoReady = false;
@@ -534,7 +541,7 @@ function drawPanel() {
   row('Bild', [
     { id: 'content:demo', label: 'Demo', active: state.content === 'demo' },
     { id: 'content:test', label: 'Testbild', active: state.content === 'test' },
-    { id: 'content:video', label: 'Video', active: state.content === 'video', disabled: !videoReady }]);
+    { id: 'content:video', label: 'Video', active: state.content === 'video' }]);
   row(null, [
     { id: 'place', label: xr.placing ? 'Platzieren …' : 'Platzieren', active: xr.placing },
     { id: 'front', label: 'Vor mich' },
@@ -578,7 +585,10 @@ function onPanelClick(id) {
     case 'depth': setState({ depth: clamp(+(state.depth + n).toFixed(1), 1, 15) }); break;
     case 'gap': setState({ gap: clamp(+(state.gap + n).toFixed(1), 0, 15) }); break;
     case 'move': if (xr.placed) tv.position.y = clamp(tv.position.y + n, 0.1, 3); break;
-    case 'content': setState({ content: arg }); break;
+    case 'content':
+      if (arg === 'video' && !videoReady) loadSample();
+      else setState({ content: arg });
+      break;
     case 'place': xr.placing = !xr.placing; break;
     case 'front': placeInFront(); break;
     case 'compare': setState({ compare: !state.compare }); break;
@@ -867,7 +877,7 @@ function onSessionEnd() {
 //  Haupt-Schleife
 // ============================================================
 function loop(time, frame) {
-  if (state.content === 'demo' && time - lastDemoDraw > 33) { drawDemo(time); lastDemoDraw = time; }
+  if (currentTexture() === demoTex && time - lastDemoDraw > 33) { drawDemo(time); lastDemoDraw = time; }
   if (state.content === 'video' && videoReady && !fitKey.endsWith(`${video.videoWidth}x${video.videoHeight}`)) fitContent();
   if (frame) xrFrame(time, frame);
   else placePreview();
@@ -895,6 +905,87 @@ async function checkXR() {
 }
 $('startAR').addEventListener('click', startAR);
 
+// ============================================================
+//  iPhone / iPad: AR Quick Look (Safari kann kein WebXR)
+// ============================================================
+const quickLookSupported = (() => {
+  const a = document.createElement('a');
+  return !!(a.relList && a.relList.supports && a.relList.supports('ar'));
+})();
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+if (quickLookSupported || isIOS) {
+  $('iosAR').hidden = false;
+  if (!navigator.xr) setStatus('Auf dem iPhone geht AR über Quick Look – Knopf rechts.');
+}
+
+function snapshotTexture() {
+  const c = document.createElement('canvas');
+  c.width = 1920; c.height = 1080;
+  const g = c.getContext('2d');
+  g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);
+  const tex = currentTexture();
+  if (tex === videoTex && video.videoWidth) {
+    const a = video.videoWidth / video.videoHeight;
+    let w = c.width, h = c.height;
+    if (a > 16 / 9) h = w / a; else w = h * a;
+    g.drawImage(video, (c.width - w) / 2, (c.height - h) / 2, w, h);
+  } else {
+    g.drawImage(tex.image, 0, 0, c.width, c.height);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+async function openQuickLook() {
+  const btn = $('iosAR');
+  btn.disabled = true;
+  const old = btn.textContent;
+  btn.textContent = 'Erstelle 3D-Modell …';
+  try {
+    const d = dims();
+    const model = new THREE.Group();
+    const std = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.4, metalness: 0.2 });
+    // Rückseite liegt bei z = 0 auf der Wand, +Z zeigt in den Raum
+    if (d.gap > 0.002) {
+      const mount = new THREE.Mesh(new THREE.BoxGeometry(Math.min(0.4, d.ow * 0.35), Math.min(0.3, d.oh * 0.4), d.gap), std(0x2b2d31));
+      mount.position.z = d.gap / 2;
+      model.add(mount);
+    }
+    const body = new THREE.Mesh(new THREE.BoxGeometry(d.ow, d.oh, d.depth), std(0x141518));
+    body.position.z = d.gap + d.depth / 2;
+    model.add(body);
+    const screenMat = new THREE.MeshStandardMaterial({
+      color: 0x000000, emissive: 0xffffff, emissiveMap: snapshotTexture(), roughness: 0.15, metalness: 0,
+    });
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(d.w, d.h), screenMat);
+    scr.position.z = d.gap + d.depth + 0.001;
+    model.add(scr);
+
+    const buf = await new USDZExporter().parseAsync(model, {
+      ar: { anchoring: { type: 'plane' }, planeAnchoring: { alignment: 'vertical' } },
+      quickLookCompatible: true,
+      maxTextureSize: 2048,
+    });
+    const url = URL.createObjectURL(new Blob([buf], { type: 'model/vnd.usdz+zip' }));
+    const a = document.createElement('a');
+    a.rel = 'ar';
+    a.href = `${url}#allowsContentScaling=0`; // echte Grösse, kein Zoomen
+    a.download = `tv-${fmtIn(state.inch)}zoll.usdz`;
+    a.appendChild(document.createElement('img'));
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => a.remove(), 1000);
+  } catch (err) {
+    console.error(err);
+    alert(`3D-Modell konnte nicht erstellt werden: ${err.message || err}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = old;
+  }
+}
+$('iosAR').addEventListener('click', openQuickLook);
+
 // Debug: ?panel zeigt das Brillen-Menü auch am Bildschirm
 if (new URLSearchParams(location.search).has('panel')) {
   drawPanel();
@@ -907,6 +998,7 @@ if (new URLSearchParams(location.search).has('panel')) {
 buildTV();
 drawTest();
 applyContent();
+if (state.content === 'video') loadSample();
 updateDOM();
 resizePreview();
 checkXR();

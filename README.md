@@ -10,7 +10,8 @@ Läuft als WebXR-Seite direkt im Quest-Browser, ohne App-Store und ohne Installa
 - Automatische Wanderkennung über den Raumscan der Quest, TV wird bündig und gerade an die Wand gesetzt
 - Feinjustierung per Controller-Stick und Höhen-Knöpfen
 - Einstellbare Gerätedicke und Wandhalterung → zeigt, wie weit der TV absteht
-- Bildinhalt: Demo-Animation, Testbild mit Untertitel-Grössen oder eigenes Video (MP4)
+- Bildinhalt: echtes 1080p-Beispielvideo, Demo-Animation, Testbild mit Untertitel-Grössen oder eigenes Video (MP4)
+- iPhone/iPad: Export als 3D-Modell für AR Quick Look, an der Wand platzierbar in echter Grösse
 - Vergleichsrahmen: andere Grössen als farbige Umrisse gleichzeitig einblenden
 - Live-Anzeige: Masse, Höhe über Boden, Abstand zu dir, Sichtwinkel und empfohlene Grösse
 - Vorschau am PC-Bildschirm mit einstellbarem Sitzabstand
@@ -30,6 +31,10 @@ Läuft als WebXR-Seite direkt im Quest-Browser, ohne App-Store und ohne Installa
 | A | Neu platzieren ein/aus |
 | X | Menü ein/aus |
 
+### iPhone / iPad
+
+Safari auf iOS unterstützt kein WebXR. Stattdessen erscheint dort der Knopf **„Auf dem iPhone in AR ansehen“**: Er erzeugt ein USDZ-Modell des aktuell eingestellten TVs (Grösse, Dicke, Halterung, Standbild des Inhalts) und öffnet es in AR Quick Look. Auf die Wand zielen, antippen – Zoomen ist gesperrt, damit die Grösse echt bleibt. Video läuft in Quick Look nicht.
+
 `?panel` an die URL anhängen zeigt das Brillen-Menü zum Testen auch am PC.
 
 ## Veröffentlichen (GitHub Pages)
@@ -39,6 +44,10 @@ Repo → **Settings → Pages** → Source: *Deploy from a branch* → Branch `m
 ## Technik
 
 Reines HTML/JS ohne Build-Schritt. [three.js](https://threejs.org) (MIT) liegt in `vendor/`, damit nichts von einem CDN abhängt.
+
+## Beispielvideo
+
+`media/big-buck-bunny-1080p.mp4` – 30-Sekunden-Ausschnitt aus *Big Buck Bunny*, © Blender Foundation, [peach.blender.org](https://peach.blender.org), lizenziert unter [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
 
 ## Grenzen
 
